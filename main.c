@@ -399,8 +399,6 @@ int main(void) {
 
 	shutdown_init();
 
-	imu_reset_orientation();
-
 	chThdSleepMilliseconds(500);
 	m_init_done = true;
 
