@@ -26,8 +26,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define LSM6DSV32X_WHO_AM_I	0x70
-
 static thread_t *lsm6ds3_thread_ref = NULL;
 static i2c_bb_state *m_i2c_bb;
 static spi_bb_state *m_spi_bb;
@@ -41,8 +39,6 @@ static void terminal_read_reg(int argc, const char **argv);
 static bool read_reg(uint8_t reg, uint8_t *res);
 static bool write_reg(uint8_t reg, uint8_t value);
 static bool read_gyro_accel(uint8_t *res);
-static bool lsm6dsv32x_configure(void);
-static bool start_thread(stkalign_t *work_area, size_t work_area_size);
 static THD_FUNCTION(lsm6ds3_thread, arg);
 
 // Function pointers
@@ -69,18 +65,14 @@ bool lsm6ds3_init(i2c_bb_state *i2c_state, spi_bb_state *spi_state, SPIDriver *s
 
 	lsm6ds3_addr = LSM6DS3_ACC_GYRO_ADDR_A;
 	bool res = read_reg(LSM6DS3_ACC_GYRO_WHO_AM_I_REG, rxb);
-	if (!res || (rxb[0] != 0x69 && rxb[0] != 0x6A && rxb[0] != 0x6C && rxb[0] != LSM6DSV32X_WHO_AM_I)) {
+	if (!res || (rxb[0] != 0x69 && rxb[0] != 0x6A && rxb[0] != 0x6C)) {
 		commands_printf("LSM6DS3 Address A failed, trying B (rx: %d)", rxb[0]);
 		lsm6ds3_addr = LSM6DS3_ACC_GYRO_ADDR_B;
 		res = read_reg(LSM6DS3_ACC_GYRO_WHO_AM_I_REG, rxb);
-		if (!res || (rxb[0] != 0x69 && rxb[0] != 0x6A && rxb[0] != 0x6C && rxb[0] != LSM6DSV32X_WHO_AM_I)) {
+		if (!res || (rxb[0] != 0x69 && rxb[0] != 0x6A && rxb[0] != 0x6C)) {
 			commands_printf("LSM6DS3 Address B failed (rx: %d)", rxb[0]);
 			return false;
 		}
-	}
-
-	if (rxb[0] == LSM6DSV32X_WHO_AM_I) {
-		return lsm6dsv32x_configure() && start_thread(work_area, work_area_size);
 	}
 
 	bool is_trc = false;
@@ -214,45 +206,6 @@ bool lsm6ds3_init(i2c_bb_state *i2c_state, spi_bb_state *spi_state, SPIDriver *s
 		return false;
 	}
 
-	return start_thread(work_area, work_area_size);
-}
-
-// The LSM6DSV32X has a different control register map, but the same WHO_AM_I and output
-// registers. With +-2000 dps and +-16 g the sensitivities are also the same as for the
-// LSM6DS3, so the sampling thread is shared. Filter settings as in the 7.01 driver.
-static bool lsm6dsv32x_configure(void) {
-	uint8_t xl_bw = 2; // ODR / 20 = 384 Hz
-	uint8_t g_bw = 0; // 281 Hz when LPF1 is enabled
-	if (filter == IMU_FILTER_MEDIUM) {
-		xl_bw = 3; // ODR / 45 = 171 Hz
-	} else if (filter == IMU_FILTER_HIGH) {
-		xl_bw = 4; // ODR / 100 = 77 Hz
-		g_bw = 2; // 156 Hz
-	}
-
-	const uint8_t regs[][2] = {
-			{0x12, 0x44}, // CTRL3: BDU, IF_INC
-			{0x17, (xl_bw << 5) | 0x04 | 0x02}, // CTRL8: LPF2 bandwidth, mandatory bit 2, +-16 g
-			{0x18, 0x28}, // CTRL9: LPF2 enable, fast settling
-			{0x15, (g_bw << 4) | 0x04}, // CTRL6: LPF1 bandwidth, +-2000 dps
-			{0x16, filter != IMU_FILTER_LOW}, // CTRL7: LPF1 enable
-			{0x10, 0x0C}, // CTRL1: Accel on, 7.68 kHz
-			{0x11, 0x0C}, // CTRL2: Gyro on, 7.68 kHz
-	};
-
-	// Read back, as SPI writes always report success
-	for (unsigned int i = 0;i < sizeof(regs) / sizeof(regs[0]);i++) {
-		uint8_t val = 0;
-		if (!write_reg(regs[i][0], regs[i][1]) || !read_reg(regs[i][0], &val) || val != regs[i][1]) {
-			commands_printf("LSM6DSV32X Config FAILED (reg: 0x%02x rx: 0x%02x)", regs[i][0], val);
-			return false;
-		}
-	}
-
-	return true;
-}
-
-static bool start_thread(stkalign_t *work_area, size_t work_area_size) {
 	terminal_register_command_callback(
 			"lsm_read_reg",
 			"Read register of the LSM6DS3",

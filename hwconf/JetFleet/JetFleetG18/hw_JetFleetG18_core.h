@@ -157,19 +157,21 @@
 // Onboard IMU
 // ====================================================================================
 
-// LSM6DSV32X on SPI3. In 7.00 it is handled by the LSM6DS3 driver, which polls it. DRDY (PA7)
-// is not used.
-#define LSM6DS3_USE_SPI
-#define LSM6DS3_HWSPI_DEV		SPID3
-#define LSM6DS3_HWSPI_AF		GPIO_AF_SPI3
-#define LSM6DS3_NSS_GPIO		GPIOA
-#define LSM6DS3_NSS_PIN			15
-#define LSM6DS3_SCK_GPIO		GPIOC
-#define LSM6DS3_SCK_PIN			10
-#define LSM6DS3_MOSI_GPIO		GPIOC
-#define LSM6DS3_MOSI_PIN		12
-#define LSM6DS3_MISO_GPIO		GPIOC
-#define LSM6DS3_MISO_PIN		11
+#define IMU_DEV					IMU_DEV_LSM6DSV32X
+#define IMU_COM					IMU_COM_SPI_HW
+#define IMU_SPI_DEV				SPID3
+#define IMU_SPI_AF				GPIO_AF_SPI3
+#define IMU_SPI_NSS_GPIO		GPIOA
+#define IMU_SPI_NSS_PIN			15
+#define IMU_SPI_SCK_GPIO		GPIOC
+#define IMU_SPI_SCK_PIN			10
+#define IMU_SPI_MOSI_GPIO		GPIOC
+#define IMU_SPI_MOSI_PIN		12
+#define IMU_SPI_MISO_GPIO		GPIOC
+#define IMU_SPI_MISO_PIN		11
+
+#define IMU_DRDY_GPIO			GPIOA
+#define IMU_DRDY_PIN			7
 
 // ====================================================================================
 // Hall/Encoder
@@ -317,7 +319,7 @@
 #define APPCONF_IMU_TYPE				IMU_TYPE_INTERNAL
 #endif
 #ifndef APPCONF_IMU_SAMPLE_RATE_HZ
-#define APPCONF_IMU_SAMPLE_RATE_HZ		1000
+#define APPCONF_IMU_SAMPLE_RATE_HZ		3840
 #endif
 
 // ====================================================================================
